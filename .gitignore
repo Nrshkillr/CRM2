@@ -1,0 +1,32 @@
+# Dependencies and build output
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Supabase CLI temporary files
+supabase/.temp/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local environment and secrets (examples are allowed)
+.env
+.env.*
+!.env.example
+
+# Local sync data: mirror, extracted SQL, SQLite cache, logs.
+# These contain source-derived local data and must not be published.
+storage/
+*.log
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+*.swp

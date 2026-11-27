@@ -1,0 +1,48 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Next.js: dev server",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm.cmd",
+      "runtimeArgs": ["run", "dev"],
+      "cwd": "${workspaceFolder}/web",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Sync agent: discover",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "innoventry_sync",
+      "args": ["discover"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONPATH": "sync-agent" },
+      "justMyCode": true
+    },
+    {
+      "name": "Sync agent: status",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "innoventry_sync",
+      "args": ["status"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONPATH": "sync-agent" },
+      "justMyCode": true
+    },
+    {
+      "name": "Sync agent: sync (dry run)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "innoventry_sync",
+      "args": ["sync", "--dry-run"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONPATH": "sync-agent" },
+      "justMyCode": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "python.analysis.extraPaths": ["sync-agent"],
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.next": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/.next": true,
+    "storage/mirror/**": true,
+    "storage/work/**": true,
+    "web/src/data/demo.json": true
+  }
+}

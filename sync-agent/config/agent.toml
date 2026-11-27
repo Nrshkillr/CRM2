@@ -1,0 +1,25 @@
+[agent]
+# The Innoventry backup root is read-only for this agent.
+backup_root = "C:/Innoventry/backup"
+company = "LIBERTY ENTERPRISES GST"
+
+# The CRM mirror and work folders must be OUTSIDE the Innoventry folders.
+mirror_root = "storage/mirror"
+work_root = "storage/work"
+db_path = "storage/agent.db"
+log_path = "storage/logs/sync.log"
+
+stability_seconds = 45
+minimum_age_seconds = 30
+require_zip_test = true
+keep_extracted_sql = false
+poll_seconds = 30
+
+[supabase]
+# Prefer environment variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CRM_ORG_ID
+url = ""
+service_role_key = ""
+org_id = ""
+enabled = true
+batch_size = 400
+timeout_seconds = 60

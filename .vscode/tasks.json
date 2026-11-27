@@ -1,0 +1,103 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "CRM: Web install",
+      "type": "shell",
+      "command": "npm.cmd",
+      "args": ["install"],
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Web dev",
+      "type": "shell",
+      "command": "npm.cmd",
+      "args": ["run", "dev"],
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Web start (production)",
+      "type": "shell",
+      "command": "npm.cmd",
+      "args": ["run", "start"],
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Web typecheck",
+      "type": "shell",
+      "command": "npm.cmd",
+      "args": ["run", "typecheck"],
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Web build",
+      "type": "shell",
+      "command": "npm.cmd",
+      "args": ["run", "build"],
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Python tests",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "unittest", "discover", "-s", "sync-agent/tests", "-v"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "PYTHONPATH": "sync-agent" }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Agent discover",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "innoventry_sync", "discover"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "PYTHONPATH": "sync-agent" }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Agent status",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "innoventry_sync", "status"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "PYTHONPATH": "sync-agent" }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Agent sync (dry run)",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "innoventry_sync", "sync", "--dry-run"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "PYTHONPATH": "sync-agent" }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Verify all",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "CRM: Python tests",
+        "CRM: Web typecheck",
+        "CRM: Web build"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}
