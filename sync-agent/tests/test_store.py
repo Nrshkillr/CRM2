@@ -222,6 +222,23 @@ class StoreTests(unittest.TestCase):
         self.store.mark_outbox_failed([], "ignored")
         self.assertEqual(self.store.pending_outbox(), [])
 
+    def test_crm_records_are_local_and_replaceable(self) -> None:
+        self.assertEqual(self.store.crm_records("expenses"), [])
+
+        first = self.store.upsert_crm_record("expenses", "expense-1", {"amount": 100})
+        self.assertEqual(first["id"], "expense-1")
+        self.assertEqual(first["amount"], 100)
+        self.assertTrue(first["updatedAt"])
+
+        updated = self.store.upsert_crm_record("expenses", "expense-1", {"amount": 150})
+        self.assertEqual(updated["amount"], 150)
+        self.assertEqual(len(self.store.crm_records("expenses")), 1)
+        self.assertEqual(self.store.crm_records("reminders"), [])
+
+        self.assertTrue(self.store.delete_crm_record("expenses", "expense-1"))
+        self.assertFalse(self.store.delete_crm_record("expenses", "expense-1"))
+        self.assertEqual(self.store.crm_records("expenses"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

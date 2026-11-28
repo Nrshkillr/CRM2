@@ -3,7 +3,7 @@
 Status labels:
 
 - **Complete locally** — implemented and exercised against the real local backup.
-- **Defined, not live-validated** — code/SQL exists but requires Supabase credentials to verify.
+- **Defined, not live-validated** — code/SQL exists but requires external credentials to verify.
 - **Deferred** — requires business input or new source evidence.
 
 ## Summary
@@ -14,10 +14,10 @@ Status labels:
 | 2 | Verification, mirroring, and extraction | Complete locally |
 | 3 | H2 dump parsing and validation | Complete locally |
 | 4 | Source-to-CRM normalization | Complete locally with known data limitations |
-| 5 | Local cache, changes, and outbox | Complete locally |
-| 6 | Supabase PostgREST push | Implemented, not live-validated |
-| 7 | Web application and API | Complete locally in demo mode; live mode not validated |
-| 8 | Database schema, RLS, and policies | Defined; not live-validated |
+| 5 | Local cache, changes, outbox, and CRM-owned records | Complete locally |
+| 6 | Loopback connector and Settings flow | Complete locally |
+| 7 | Web application and API over real local data | Complete locally |
+| 8 | Optional database schema, RLS, and policies | Defined; not live-validated |
 | 9 | Verification and rollout | Local checks complete; cloud deployment pending |
 
 ## Phase 1 — Backup discovery and source protection
@@ -56,47 +56,46 @@ Status labels:
 
 - `SaleOrderTx` invoices; not `QuotationTx` or `OpeningBalanceTx`.
 - Invoice lines joined via `INV_ITEM_LINE.ID = TS_TAXABLE_LINE.ID`, `TID` as invoice, `TAXABLEENTITY_ID` as product.
-- Payments embedded in `AC_PAYMENT_LINE.TID`.
+- Payments embedded in `AC_PAYMENT_LINE.TID`, grouped by invoice for display.
 - Customers from `AC_LEDGER` group `Sundry Debtors`; GSTIN from `VATNUMBER`; contacts from `BA_CONTACT`.
+- Company profile derived from `BA_COMPANY`.
 - Deterministic amounts, dates, statuses, and references.
 
 **Evidence:** 226 customers, 1 supplier, 338 products, 856 invoices, 3,759 items, 441 payments.
 
 **Known limitations:** purchases/returns absent; two payment/received mismatches; stock movements negative without opening-stock reconciliation.
 
-## Phase 5 — Local cache, changes, and outbox
+## Phase 5 — Local cache, changes, and CRM-owned records
 
-**Goal:** retain a recoverable local record of imported data and uploads.
+**Goal:** retain a recoverable local record of imported data, uploads, and local workflow edits.
 
-**Implemented:** SQLite tables for `snapshots`, `records`, `changes`, `outbox`, and `sync_runs`. Canonical JSON hashing detects new/updated/unchanged/removed records. Full-snapshot entities mark missing records deleted rather than physically deleting them.
+**Implemented:** SQLite tables for `snapshots`, `records`, `changes`, `outbox`, `sync_runs`, and `crm_records`. Canonical JSON hashing detects new/updated/unchanged/removed records. Full-snapshot entities mark missing records deleted rather than physically deleting them. CRM-owned dispatches, reminders, follow-ups, expenses, and notifications are stored separately from source payloads.
 
 **Evidence:** snapshot status `imported`; 1,862 outbox records pending.
 
-**Acceptance:** duplicate archive checksum yields `duplicate`; dry-run writes no CRM records; retries are tracked with attempts and errors.
+**Acceptance:** duplicate archive checksum yields `duplicate`; dry-run writes no CRM records; retries are tracked with attempts and errors; local workflow edits survive a later sync.
 
-## Phase 6 — Supabase PostgREST push
+## Phase 6 — Loopback connector and Settings flow
 
-**Goal:** upload normalized records idempotently when credentials exist.
+**Goal:** let the web app read real local data without exposing source paths or secrets to the browser.
 
-**Implemented:** service-role HTTP client, deterministic UUIDv5 IDs from `org_id:entity:source_id`, stable table order, batch size 400, merge-duplicates upserts, retry/backoff, outbox marking, and snapshot push status.
+**Implemented:** `local_server.py` binds only to loopback, requires a bearer token, and exposes health, status, dataset, discovery, sync, retry, and CRM-record endpoints. Settings saves the token server-side, shows a masked value, tests the connection, reports status, and triggers a sync.
 
-**Status:** code is present but **not live-validated**; no credentials were available and no rows were pushed.
-
-**Acceptance (pending):** all pending outbox rows drain, snapshot is marked pushed, and a re-run does not duplicate rows.
+**Acceptance:** non-loopback binds are rejected; unauthenticated requests return 401; a blank token field reuses the saved token; connection failures show a clear message.
 
 ## Phase 7 — Web application and API
 
-**Goal:** provide a dashboard over local demo data or live Supabase data.
+**Goal:** provide a dashboard over the real local mirror.
 
-**Implemented:** Next.js 16 App Router, TypeScript, Tailwind 4, SSR repositories, auth/onboarding/login pages, permission helpers, CSV export, and health endpoint. Demo mode uses anonymized data and fixed date `2026-11-26`.
+**Implemented:** Next.js 16 App Router, TypeScript, Tailwind 4, server-only agent repository, local operator identity, permission helpers, CSV export, and health endpoint. All pages read real mirrored records; purchases and returns render truthful empty states.
 
-**Evidence:** typecheck and build artifacts exist; demo snapshot contains the imported structure with anonymized identities.
+**Evidence:** typecheck and build pass; smoke checklist in [DEPLOYMENT.md](DEPLOYMENT.md) uses the connected agent.
 
-**Acceptance:** representative routes, `/api/health`, and `/api/export/sales` pass the checklist in [DEPLOYMENT.md](DEPLOYMENT.md). Live auth and RLS checks remain pending.
+**Acceptance:** representative routes, `/api/health`, and `/api/export/sales` pass the checklist. No synthetic or anonymized data is served.
 
-## Phase 8 — Database schema, RLS, and policies
+## Phase 8 — Optional database schema, RLS, and policies
 
-**Goal:** isolate organizations and protect imported values.
+**Goal:** prepare isolated org-scoped storage for a future hosted deployment.
 
 **Implemented in migrations:**
 
@@ -110,8 +109,8 @@ Status labels:
 
 ## Phase 9 — Verification and rollout
 
-**Goal:** prove local correctness and prepare a safe rollout.
+**Goal:** prove local correctness and prepare a safe optional rollout.
 
-**Complete locally:** hash verification, agent status, source inventory, 19 Python unit tests, typecheck, build, demo smoke tests, API checks.
+**Complete locally:** source hash verification, agent status, source inventory, 27 Python unit tests, typecheck, build, connected-agent smoke tests, CSV export, and connector auth checks.
 
-**Pending:** apply migrations, configure env vars, create organization/profile, drain outbox, validate RLS/auth, then deploy the web app to Vercel. **No deployment or live Supabase validation has happened.**
+**Pending:** business review of mismatches and stock, Windows service hardening, then optional Supabase enablement and hosted validation. **No cloud deployment or live Supabase validation has happened.**

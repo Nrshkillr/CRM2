@@ -22,12 +22,15 @@ import {
   thClass,
 } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { getSessionUser, demoMode } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { getSettings, listSyncHistory } from "@/lib/data";
 import { can, roleLabel, type Permission } from "@/lib/permissions";
-import type { SessionUser } from "@/lib/data/types";
+import type { OrgSettings, SessionUser, SyncEntry } from "@/lib/data/types";
+import { agentHealthMessage, getAgentStatus } from "@/lib/agent/client";
+import { maskToken, readConnectorConfig } from "@/lib/agent/config";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ConnectorPanel } from "./connector-panel";
 
 export const metadata = { title: "Settings" };
 
@@ -45,24 +48,53 @@ const PERMISSIONS: { key: Permission; label: string }[] = [
 const ROLES: SessionUser["role"][] = ["owner", "admin", "manager", "accountant", "sales", "dispatch", "viewer"];
 
 export default async function SettingsPage() {
-  const [company, syncHistory, user] = await Promise.all([getSettings(), listSyncHistory(), getSessionUser()]);
-  const demo = demoMode();
+  const fallbackCompany: OrgSettings = {
+    companyName: "Wholesale CRM",
+    gstin: "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: "",
+    phone: "",
+    email: "",
+    booksFrom: "",
+  };
+  const [companyResult, syncResult, user, config, health, agentStatus] = await Promise.all([
+    getSettings().catch(() => fallbackCompany),
+    listSyncHistory().catch(() => [] as SyncEntry[]),
+    getSessionUser(),
+    readConnectorConfig(),
+    agentHealthMessage(),
+    getAgentStatus().catch(() => null),
+  ]);
+  const company = companyResult;
+  const syncHistory = syncResult;
   const latest = syncHistory[0];
+  const connected = health.ok;
 
   return (
     <div>
       <PageHeader
         eyebrow="Workspace"
         title="Settings"
-        description="Company profile, sync history, access control and data-safety guarantees."
+        description="Connect the local inventory reader, review sync history and access controls."
         actions={
-          <Badge tone={demo ? "warning" : "success"} dot>
-            {demo ? "Demo mode" : "Live workspace"}
+          <Badge tone={connected ? "success" : "warning"} dot>
+            {connected ? "Live workspace" : "Connector offline"}
           </Badge>
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <ConnectorPanel
+        url={config.url}
+        tokenMasked={maskToken(config.token)}
+        connected={connected}
+        healthMessage={health.message}
+        lastTestedAt={config.lastTestedAt ?? null}
+        recordCount={agentStatus?.stats?.records ?? 0}
+      />
+
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader
             title="Company profile"
@@ -115,8 +147,8 @@ export default async function SettingsPage() {
                 <span className="text-[11px] font-medium text-ink-800">{user.orgName}</span>
               </div>
               <p className="text-[10px] leading-relaxed text-ink-400">
-                Permissions are enforced by Postgres row-level security and by server actions. Demo mode is
-                read-only.
+                Permissions are enforced by server actions. Imported source fields stay read-only; CRM-only notes
+                and workflow fields remain yours.
               </p>
             </div>
           </Card>
@@ -209,7 +241,7 @@ export default async function SettingsPage() {
               "Copy to isolated mirror",
               "Parse H2 dump (read-only)",
               "Map to CRM records",
-              "Push changes to Supabase",
+              "Store in the local CRM mirror",
             ].map((step, index) => (
               <li key={step} className="flex items-start gap-2.5">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[10px] font-semibold text-brand-700">
@@ -273,15 +305,14 @@ export default async function SettingsPage() {
           <div>
             <p className="text-xs font-semibold text-ink-800">Environment</p>
             <p className="mt-0.5 text-[11px] text-ink-500">
-              {demo
-                ? "Supabase is not configured. The app is serving anonymised demo data and mutations are disabled."
-                : "Connected to Supabase. Row-level security and role policies are active."}
+              Local Windows workspace. The CRM reads a verified SQLite mirror; the Innoventry database is never
+              opened for writing.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Badge tone={demo ? "warning" : "success"}>{demo ? "demo" : "supabase"}</Badge>
+            <Badge tone={connected ? "success" : "warning"}>{connected ? "local agent" : "offline"}</Badge>
             <Badge tone="neutral">Next.js</Badge>
-            <Badge tone="neutral">PostgreSQL</Badge>
+            <Badge tone="neutral">SQLite mirror</Badge>
             <Badge tone="neutral">Read-only source</Badge>
           </div>
         </div>

@@ -79,6 +79,19 @@
       "problemMatcher": []
     },
     {
+      "label": "CRM: Agent serve (Settings connector)",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "innoventry_sync", "serve"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "PYTHONPATH": "sync-agent" }
+      },
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
       "label": "CRM: Agent sync (dry run)",
       "type": "shell",
       "command": "python",

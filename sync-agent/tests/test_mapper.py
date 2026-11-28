@@ -1,4 +1,4 @@
-"""Tests for :mod:`innoventry_sync.mapper` helpers and synthetic mapping."""
+"""Tests for :mod:`innoventry_sync.mapper` helpers and fixture mapping."""
 from __future__ import annotations
 
 import datetime as dt

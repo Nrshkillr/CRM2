@@ -139,6 +139,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--once", action="store_true", help="run one scan and exit")
     p.set_defaults(func=None)
 
+    p = sub.add_parser("serve", help="run the loopback connector used by CRM Settings")
+    p.add_argument("--host", default=None, help="loopback host (default: 127.0.0.1)")
+    p.add_argument("--port", type=int, default=None, help="port (default: 8787)")
+    p.set_defaults(func=None)
+
     args = parser.parse_args(argv)
 
     try:
@@ -152,6 +157,11 @@ def main(argv: list[str] | None = None) -> int:
         from .watcher import run_watch
 
         return run_watch(config, once=args.once)
+    if args.command == "serve":
+        from .local_server import serve
+
+        serve(config, host=args.host, port=args.port)
+        return 0
     return args.func(args, config)
 
 

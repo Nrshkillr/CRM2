@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/primitives";
 import { Pagination } from "@/components/ui/pagination";
 import { BarList } from "@/components/charts";
-import { demoMode } from "@/lib/auth";
 import { getExpenseSummary, listExpenses } from "@/lib/data";
 import { createExpense } from "@/lib/actions/expenses";
 import { formatDate, formatMoney, titleCase } from "@/lib/format";
@@ -44,7 +43,6 @@ export default async function ExpensesPage({
     }),
     getExpenseSummary(),
   ]);
-  const readOnly = demoMode();
 
   return (
     <div>
@@ -162,13 +160,13 @@ export default async function ExpensesPage({
           </Card>
 
           <Card>
-            <CardHeader title="Add expense" description={readOnly ? "Read-only in demo mode." : "Stored in the CRM only."} />
+            <CardHeader title="Add expense" description="Stored in the CRM only." />
             <form action={createExpense} className="space-y-3 p-5">
               <div>
                 <label className={labelClass} htmlFor="category">
                   Category
                 </label>
-                <select id="category" name="category" className={selectClass} disabled={readOnly} defaultValue="courier">
+                <select id="category" name="category" className={selectClass} defaultValue="courier">
                   {CATEGORIES.map((category) => (
                     <option key={category} value={category}>
                       {titleCase(category)}
@@ -188,7 +186,7 @@ export default async function ExpensesPage({
                     required
                     defaultValue={new Date().toISOString().slice(0, 10)}
                     className={inputClass}
-                    disabled={readOnly}
+
                   />
                 </div>
                 <div>
@@ -203,7 +201,7 @@ export default async function ExpensesPage({
                     step="0.01"
                     required
                     className={inputClass}
-                    disabled={readOnly}
+
                   />
                 </div>
               </div>
@@ -211,14 +209,14 @@ export default async function ExpensesPage({
                 <label className={labelClass} htmlFor="vendor">
                   Vendor
                 </label>
-                <input id="vendor" name="vendor" placeholder="Courier or service provider" className={inputClass} disabled={readOnly} />
+                <input id="vendor" name="vendor" placeholder="Courier or service provider" className={inputClass} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className={labelClass} htmlFor="paymentMethod">
                     Paid by
                   </label>
-                  <select id="paymentMethod" name="paymentMethod" className={selectClass} disabled={readOnly} defaultValue="Cash">
+                  <select id="paymentMethod" name="paymentMethod" className={selectClass} defaultValue="Cash">
                     {METHODS.map((method) => (
                       <option key={method} value={method}>
                         {method}
@@ -230,7 +228,7 @@ export default async function ExpensesPage({
                   <label className={labelClass} htmlFor="reference">
                     Reference
                   </label>
-                  <input id="reference" name="reference" className={inputClass} disabled={readOnly} />
+                  <input id="reference" name="reference" className={inputClass} />
                 </div>
               </div>
               <div>
@@ -242,19 +240,16 @@ export default async function ExpensesPage({
                   name="notes"
                   rows={2}
                   className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                  disabled={readOnly}
+
                 />
               </div>
               <button
                 type="submit"
-                disabled={readOnly}
+
                 className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 text-sm font-medium text-white hover:bg-brand-800 disabled:pointer-events-none disabled:opacity-50"
               >
                 <Wallet className="h-4 w-4" /> Save expense
               </button>
-              {readOnly ? (
-                <p className="text-center text-[10px] text-ink-400">Connect Supabase to record expenses.</p>
-              ) : null}
             </form>
           </Card>
 

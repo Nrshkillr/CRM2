@@ -1,12 +1,13 @@
-# Wholesale CRM — Innoventry read-only sync
+# Tradebook — Innoventry read-only wholesale CRM
 
-This repository contains a wholesale CRM web app plus a Windows sync agent that imports sales data from **Innoventry desktop backups**. The design is strictly one-way: the agent reads copies of backup files and writes normalized records into a local SQLite cache and, when configured, Supabase. **Original Innoventry databases and backups are never modified, moved, deleted, or overwritten.**
+Tradebook is a local Windows wholesale CRM that reads **Innoventry desktop backups** through a narrow loopback agent. The flow is strictly one-way: source backups are verified, copied, and parsed; the agent writes only to its own SQLite mirror and CRM-owned workflow records. **Original Innoventry databases and backups are never modified, moved, deleted, or overwritten.**
 
 ## Current status
 
 - A real backup for **LIBERTY ENTERPRISES GST** was discovered, verified, copied, parsed, and imported locally.
-- The web app builds and runs in **read-only anonymized demo mode** when Supabase environment variables are absent.
-- **No Supabase credentials were available**, so live cloud sync, authentication, RLS enforcement, and deployment were **not validated**. No deployment is claimed.
+- The web app reads that mirror through a loopback-only, token-protected connector configured in **Settings**.
+- Purchases and returns are shown as empty states because the verified source dump contains no such records. No synthetic data is generated.
+- The optional Supabase push path remains available in the agent, but the local app does not require, expose, or depend on Supabase credentials.
 
 ## Real import results
 
@@ -25,36 +26,38 @@ Snapshot: `LIBERTY ENTERPRISES GST::2026-11-25_21_33_33` — status `imported`.
 | Outstanding | Rs 5,545,299 |
 | Pending outbox records | 1,862 |
 
-The pending outbox is expected: the agent was not given Supabase credentials, so no upload was attempted.
+The pending outbox is expected: no Supabase credentials were used, so no cloud upload was attempted.
 
 ## Architecture
 
 ```text
 Innoventry backup folder (read-only)
-  -> backup detection
-  -> stability wait
+  -> backup discovery and stability wait
   -> ZIP CRC + SHA-256 + H2 header verification
-  -> read-only copy into isolated mirror/work area
+  -> read-only copy into an isolated mirror/work area
   -> dependency-free H2 SQL dump parser
   -> normalization and deterministic UUIDs
-  -> SQLite snapshots / cache / changes / outbox
-  -> Supabase PostgREST push (when configured)
+  -> SQLite snapshots / records / changes / outbox
+  -> loopback JSON agent (127.0.0.1, bearer token)
   -> Next.js web dashboard
+  -> optional Supabase PostgREST push (not required locally)
 ```
 
-All parsing reads **copied files** under `storage/mirror` and `storage/work`. The source path `C:\Innoventry\backup\LIBERTY ENTERPRISES GST\2026-11-25_21_33_33\backup.sql.zip` is opened only for reading.
+Parsing reads copied files under `storage/mirror` and `storage/work`. The source path `C:\Innoventry\backup\LIBERTY ENTERPRISES GST\2026-11-25_21_33_33\backup.sql.zip` is opened only for reading.
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
-| `sync-agent/innoventry_sync/` | Python backup detection, verification, parser, mapper, SQLite store, outbox pusher, watcher |
+| `sync-agent/innoventry_sync/` | Backup verification, parser, mapper, SQLite store, loopback service, optional pusher, watcher |
+| `sync-agent/innoventry_sync/local_server.py` | Loopback connector with `/health`, `/status`, `/dataset`, `/discover`, `/sync`, `/retry`, `/crm` |
 | `sync-agent/config/agent.toml` | Local agent settings; prefer environment variables for secrets |
-| `web/src/app/` | Next.js App Router pages and API routes |
-| `web/src/lib/data/` | Demo repository, Supabase repository, shared types |
-| `web/src/data/demo.json` | Deterministic anonymized demo snapshot |
-| `supabase/migrations/` | `0001_schema.sql`, `0002_rls.sql`, `0003_views.sql` — apply in order |
-| `storage/` | Generated mirror, work files, SQLite cache, logs — do not edit by hand |
+| `web/src/app/` | Next.js App Router pages, Settings connector panel, and API routes |
+| `web/src/lib/agent/` | Server-only connector configuration and HTTP client |
+| `web/src/lib/data/local-agent.ts` | Maps real mirror records to the CRM data contracts |
+| `web/src/lib/data/types.ts` | Shared CRM data types |
+| `supabase/migrations/` | Optional schema/RLS/view definitions; not part of the local runtime |
+| `storage/` | Generated mirror, work files, SQLite cache, token, connector config, and logs — do not edit by hand |
 | `docs/source_schema.json` | Inventory of the parsed source dump: 316 tables, 48,638 rows, zero declared-count mismatches |
 
 ## Quick start (Windows)
@@ -65,12 +68,10 @@ From the repository root:
 $env:PYTHONPATH="sync-agent"
 python -m innoventry_sync discover
 python -m innoventry_sync status
-python -m unittest discover -s sync-agent/tests -v
-python -m innoventry_sync sync --dry-run
-python -m innoventry_sync sync
-python -m innoventry_sync retry
-python -m innoventry_sync watch
+python -m innoventry_sync serve
 ```
+
+`serve` binds only to `127.0.0.1:8787` and prints a bearer token on first run. The token is saved in `storage/agent.token` and is never sent to the browser. In VS Code, use the task **CRM: Agent serve (Settings connector)**.
 
 From `web/`:
 
@@ -80,16 +81,36 @@ npm.cmd run build
 npm.cmd run dev
 ```
 
-`npm.cmd` and `npx.cmd` are required on this Windows setup because `npm.ps1` is blocked by policy. The web app starts at `http://localhost:3000`.
+Open `http://localhost:3000`, go to **Settings**, enter the agent URL (`http://127.0.0.1:8787`) and the printed token, then select **Save connection**. Use **Test connection** to confirm status and **Check for new backup** to sync. The token stays in `storage/web-connector.json`, outside the web root.
 
-## Web modes
+`npm.cmd` and `npx.cmd` are required on this Windows setup because `npm.ps1` is blocked by policy.
 
-- **Demo mode** (default when Supabase env vars are absent): fixed date `2026-11-26`; names, phones, emails, and GSTINs are anonymized. Purchases and returns shown here are synthetic because the source backup has no such data.
-- **Live mode**: enabled when both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set. Set `NEXT_PUBLIC_DEMO_MODE=false` to require live configuration. Live mode has not been exercised in this environment.
+## Data behavior
+
+- Imported sales, customer, product, supplier, and payment fields are source-derived and read-only in the CRM.
+- CRM-owned workflow records (dispatches, reminders, follow-ups, expenses, notifications) are stored in the agent's `crm_records` table through `/crm` and are never overwritten by sync payloads.
+- Stable UUIDv5 IDs are derived from `{org_id}:{entity}:{source_id}` with a fixed namespace, so retries do not duplicate records.
+- Payment reminders are derived from real invoice due dates and outstanding amounts. Completing or snoozing a reminder stores an override in the local CRM mirror.
+- Purchases and returns have no real source data in this backup; those pages render truthful empty states.
 
 ## Configuration
 
-Agent secrets and overrides are environment variables:
+Agent environment overrides:
+
+```text
+INNOVENTRY_BACKUP_ROOT
+INNOVENTRY_COMPANY
+CRM_MIRROR_ROOT
+CRM_WORK_ROOT
+CRM_DB_PATH
+CRM_LOG_PATH
+CRM_AGENT_HOST       # loopback only
+CRM_AGENT_PORT
+CRM_AGENT_TOKEN      # server-side secret
+CRM_AGENT_TOKEN_FILE
+```
+
+Optional cloud push variables (not needed for the local app):
 
 ```text
 SUPABASE_URL
@@ -97,41 +118,32 @@ SUPABASE_SERVICE_ROLE_KEY
 CRM_ORG_ID
 SUPABASE_ENABLED
 SUPABASE_BATCH_SIZE
-
-INNOVENTRY_BACKUP_ROOT
-INNOVENTRY_COMPANY
-CRM_MIRROR_ROOT
-CRM_WORK_ROOT
-CRM_DB_PATH
-CRM_LOG_PATH
 ```
 
-Web variables:
+Web connector variables (normally written by Settings):
 
 ```text
-NEXT_PUBLIC_SUPABASE_URL
-NEXT_PUBLIC_SUPABASE_ANON_KEY
-NEXT_PUBLIC_DEMO_MODE
-SUPABASE_SERVICE_ROLE_KEY   # server-only; never NEXT_PUBLIC_
+CRM_AGENT_URL
+CRM_AGENT_TOKEN      # server-side only; never NEXT_PUBLIC_
+CRM_CONNECTOR_CONFIG
 ```
 
-Do not commit keys. The service-role key must remain on the agent/server only; the browser uses the anon key under RLS.
+Do not commit keys. The connector URL is validated to loopback hosts only.
 
 ## Documentation
 
-- [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) — scope, decisions, remaining work
+- [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) — scope, decisions, and remaining work
 - [INNOVENTRY_BACKUP_ANALYSIS.md](INNOVENTRY_BACKUP_ANALYSIS.md) — verified backup and schema mapping notes
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — configuration, migrations, smoke tests, verification commands
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — local setup, verification, and smoke checks
 - [docs/PHASES.md](docs/PHASES.md) — phase status and acceptance criteria
 - [docs/source_schema.json](docs/source_schema.json) — parsed source inventory
 
 ## Known limitations
 
-- No Supabase credentials: live cloud sync, auth, RLS, and deployment remain untested.
-- Purchase and return source data is absent; demo purchases/returns are synthetic.
+- Purchase and return source data is absent; those pages remain empty rather than showing invented records.
 - `INV_STOCK_DETAIL_LINE` produces negative net stock movements for some products; opening-stock reconciliation is required before stock figures are authoritative.
 - Two source invoices have payment/received mismatches requiring business review.
-- Docker is unavailable in this environment.
+- The Supabase push path is implemented but has not been exercised against a live project.
 - Watchdog is optional; the agent falls back to periodic polling if it is not installed.
 
 ## Data safety
@@ -139,6 +151,6 @@ Do not commit keys. The service-role key must remain on the agent/server only; t
 - Backup discovery and parsing are read-only against `C:\Innoventry`.
 - ZIP entries are CRC-tested; archive and inner dump SHA-256 values are recorded in the mirror manifest.
 - Only a known, flat `backup.h2.sql` entry is extracted; the SQL is parsed as text, never executed.
+- The HTTP service binds only to loopback and requires a bearer token held server-side by the web app.
 - Deterministic UUIDv5 IDs make retries idempotent. The UUID namespace is fixed and must not be changed.
-- Imported fields are protected by a database trigger; CRM-owned fields (notes, tags, dispatch, follow-ups) are never overwritten by sync payloads.
-- RLS, role policies, and audit logging are defined in the migrations.
+- Source payloads and CRM-owned records are stored separately, so a later sync cannot overwrite local workflow edits.

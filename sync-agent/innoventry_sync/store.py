@@ -84,6 +84,14 @@ CREATE TABLE IF NOT EXISTS outbox (
 
 CREATE INDEX IF NOT EXISTS outbox_pending_idx ON outbox(sent_at, id);
 
+CREATE TABLE IF NOT EXISTS crm_records (
+    entity TEXT NOT NULL,
+    id TEXT NOT NULL,
+    data_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (entity, id)
+);
+
 CREATE TABLE IF NOT EXISTS sync_runs (
     id TEXT PRIMARY KEY,
     snapshot_id TEXT,
@@ -343,6 +351,36 @@ class Store:
                 "UPDATE snapshots SET status='push_failed', remote_error=? WHERE id=?",
                 (error[:2000], snapshot_id),
             )
+
+    def records_for_entity(self, entity: str, *, include_deleted: bool = False) -> list[dict]:
+        with self.connection() as conn:
+            clause = "" if include_deleted else " AND is_deleted=0"
+            rows = conn.execute(
+                f"SELECT data_json FROM records WHERE entity=?{clause} ORDER BY source_id", (entity,)
+            ).fetchall()
+            return [json.loads(row["data_json"]) for row in rows]
+
+    def crm_records(self, entity: str) -> list[dict]:
+        with self.connection() as conn:
+            rows = conn.execute(
+                "SELECT data_json FROM crm_records WHERE entity=? ORDER BY updated_at DESC, id", (entity,)
+            ).fetchall()
+            return [json.loads(row["data_json"]) for row in rows]
+
+    def upsert_crm_record(self, entity: str, record_id: str, values: dict) -> dict:
+        record = {"id": str(record_id), **values, "updatedAt": now_iso()}
+        with self.connection() as conn:
+            conn.execute(
+                "INSERT INTO crm_records(entity, id, data_json, updated_at) VALUES (?,?,?,?)"
+                " ON CONFLICT(entity, id) DO UPDATE SET data_json=excluded.data_json, updated_at=excluded.updated_at",
+                (entity, str(record_id), canonical_json(record), record["updatedAt"]),
+            )
+        return record
+
+    def delete_crm_record(self, entity: str, record_id: str) -> bool:
+        with self.connection() as conn:
+            cursor = conn.execute("DELETE FROM crm_records WHERE entity=? AND id=?", (entity, str(record_id)))
+            return cursor.rowcount > 0
 
     def snapshot_stats(self) -> dict:
         with self.connection() as conn:

@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { listInvoices } from "@/lib/data";
 
+export const dynamic = "force-dynamic";
+
 function csvCell(value: unknown): string {
   const text = String(value ?? "");
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;

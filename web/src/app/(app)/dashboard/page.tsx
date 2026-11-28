@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  AlertCircle,
   ArrowRight,
   ArrowUpRight,
   BellRing,
@@ -30,7 +29,7 @@ import {
 } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getDashboard } from "@/lib/data";
-import { getSessionUser, demoMode } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import {
   formatCompactMoney,
   formatDate,
@@ -73,17 +72,6 @@ export default async function DashboardPage() {
           </>
         }
       />
-
-      {demoMode() ? (
-        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span className="font-medium">Demo workspace.</span>
-          <span className="text-amber-800">
-            Numbers come from an anonymised snapshot of a verified Innoventry backup. Source data is never
-            modified.
-          </span>
-        </div>
-      ) : null}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

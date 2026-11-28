@@ -22,7 +22,6 @@ import {
   selectClass,
 } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { demoMode } from "@/lib/auth";
 import { getDispatch, getInvoice } from "@/lib/data";
 import { formatDate, formatMoney } from "@/lib/format";
 import { updateDispatch } from "@/lib/actions/dispatch";
@@ -35,7 +34,6 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
   const dispatch = await getDispatch(id);
   if (!dispatch) notFound();
   const invoice = await getInvoice(dispatch.invoiceId);
-  const readOnly = demoMode();
   const steps = [
     { key: "packed", label: "Packed", done: dispatch.packingStatus !== "not_packed", date: null },
     { key: "dispatched", label: "Dispatched", done: Boolean(dispatch.dispatchDate), date: dispatch.dispatchDate },
@@ -66,12 +64,6 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
           </>
         }
       />
-
-      {readOnly ? (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-[11px] text-amber-900">
-          Demo mode is read-only. Connect Supabase to update dispatch status, courier and tracking details.
-        </div>
-      ) : null}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
@@ -117,7 +109,7 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   name="packing_status"
                   defaultValue={dispatch.packingStatus}
                   className={selectClass}
-                  disabled={readOnly}
+
                 >
                   <option value="not_packed">Not packed</option>
                   <option value="packed">Packed</option>
@@ -133,7 +125,7 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   name="dispatch_status"
                   defaultValue={dispatch.dispatchStatus}
                   className={selectClass}
-                  disabled={readOnly}
+
                 >
                   <option value="not_dispatched">Not dispatched</option>
                   <option value="ready">Ready</option>
@@ -154,7 +146,7 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   defaultValue={dispatch.courierCompany ?? ""}
                   placeholder="Delhivery, Blue Dart…"
                   className={inputClass}
-                  disabled={readOnly}
+
                 />
               </div>
               <div>
@@ -166,7 +158,7 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   name="tracking_number"
                   defaultValue={dispatch.trackingNumber ?? ""}
                   className={inputClass}
-                  disabled={readOnly}
+
                 />
               </div>
               <div>
@@ -179,7 +171,7 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   name="dispatch_date"
                   defaultValue={dispatch.dispatchDate ?? ""}
                   className={inputClass}
-                  disabled={readOnly}
+
                 />
               </div>
               <div>
@@ -192,7 +184,7 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   name="expected_delivery_date"
                   defaultValue={dispatch.expectedDeliveryDate ?? ""}
                   className={inputClass}
-                  disabled={readOnly}
+
                 />
               </div>
               <div>
@@ -205,7 +197,7 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   name="actual_delivery_date"
                   defaultValue={dispatch.actualDeliveryDate ?? ""}
                   className={inputClass}
-                  disabled={readOnly}
+
                 />
               </div>
               <div>
@@ -219,7 +211,7 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   step="0.1"
                   defaultValue={dispatch.weightKg ?? ""}
                   className={inputClass}
-                  disabled={readOnly}
+
                 />
               </div>
               <div>
@@ -233,7 +225,7 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   step="0.01"
                   defaultValue={dispatch.freightCost}
                   className={inputClass}
-                  disabled={readOnly}
+
                 />
               </div>
               <div className="sm:col-span-2">
@@ -246,13 +238,13 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
                   rows={3}
                   defaultValue={dispatch.remarks ?? ""}
                   className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                  disabled={readOnly}
+
                 />
               </div>
               <div className="sm:col-span-2">
                 <button
                   type="submit"
-                  disabled={readOnly}
+
                   className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800 disabled:pointer-events-none disabled:opacity-50"
                 >
                   <Save className="h-4 w-4" /> Save dispatch

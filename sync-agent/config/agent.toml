@@ -14,6 +14,17 @@ minimum_age_seconds = 30
 require_zip_test = true
 keep_extracted_sql = false
 poll_seconds = 30
+# Stable local identity used to derive deterministic CRM IDs. Change only with
+# an intentional migration; it is not a Supabase credential.
+organization_id = "local-workspace"
+
+[server]
+# Local CRM Settings connector.  Only loopback binding is allowed.
+host = "127.0.0.1"
+port = 8787
+# Leave empty to generate a private token in storage/agent.token on first run.
+token = ""
+token_file = "storage/agent.token"
 
 [supabase]
 # Prefer environment variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CRM_ORG_ID

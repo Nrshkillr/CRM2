@@ -1,19 +1,16 @@
 import Link from "next/link";
-import { ArrowRight, Boxes, CheckCircle2, DatabaseZap, Lock, ShieldCheck } from "lucide-react";
+import { ArrowRight, Boxes, DatabaseZap, Lock, ShieldCheck } from "lucide-react";
 import { buttonClasses } from "@/components/ui/primitives";
-import { isDemoMode } from "@/lib/supabase/server";
-import { LoginForm } from "./login-form";
 
-export const metadata = { title: "Sign in" };
+export const metadata = { title: "Workspace" };
 
 const highlights = [
   { icon: ShieldCheck, text: "Innoventry backups stay read-only — the original database is never touched." },
   { icon: DatabaseZap, text: "Verified copies, checksummed imports and a complete sync history." },
-  { icon: Lock, text: "Role-based access for owners, accountants, sales and dispatch teams." },
+  { icon: Lock, text: "The connector token stays on this Windows PC, outside the web folder." },
 ];
 
-export default async function LoginPage() {
-  const demo = isDemoMode();
+export default function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       <div className="relative hidden flex-col justify-between overflow-hidden bg-ink-950 p-10 lg:flex">
@@ -32,8 +29,8 @@ export default async function LoginPage() {
             Run the whole wholesale business from one clean ledger.
           </h1>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-white/50">
-            Sales, receivables, dispatch, parcels and purchasing — built on top of your existing
-            Innoventry billing, without ever writing back to it.
+            Sales, receivables, dispatch and reports — built on your existing Innoventry billing, without ever
+            writing back to it.
           </p>
           <ul className="mt-10 space-y-4">
             {highlights.map((item) => (
@@ -43,18 +40,6 @@ export default async function LoginPage() {
               </li>
             ))}
           </ul>
-        </div>
-        <div className="relative grid max-w-md grid-cols-3 gap-3">
-          {[
-            { value: "856", label: "Invoices imported" },
-            { value: "226", label: "Customer ledgers" },
-            { value: "100%", label: "Source integrity" },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-xl bg-white/[0.04] p-3 ring-1 ring-inset ring-white/[0.07]">
-              <p className="text-lg font-semibold text-white">{stat.value}</p>
-              <p className="mt-0.5 text-[10px] leading-tight text-white/40">{stat.label}</p>
-            </div>
-          ))}
         </div>
       </div>
 
@@ -66,39 +51,21 @@ export default async function LoginPage() {
             </span>
             <p className="mt-3 text-lg font-semibold text-ink-900">Tradebook</p>
           </div>
-          <h2 className="text-xl font-semibold tracking-tight text-ink-900">
-            {demo ? "Explore the demo workspace" : "Welcome back"}
-          </h2>
+          <h2 className="text-xl font-semibold tracking-tight text-ink-900">Local production workspace</h2>
           <p className="mt-1 text-sm text-ink-500">
-            {demo
-              ? "Supabase is not configured, so the app is running on anonymised sample data."
-              : "Sign in with the account your administrator created."}
+            This CRM runs on this Windows PC and reads Innoventry through the local connector.
           </p>
-
-          {demo ? (
-            <div className="mt-6 space-y-4">
-              <div className="rounded-xl border border-brand-200 bg-brand-50 p-4">
-                <div className="flex items-center gap-2 text-xs font-semibold text-brand-800">
-                  <CheckCircle2 className="h-4 w-4" /> Demo mode is active
-                </div>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-brand-700">
-                  Browse real-shaped data: 226 customers, 856 invoices, dispatch, receivables and reports.
-                  Changes are disabled.
-                </p>
-              </div>
-              <Link href="/dashboard" className={buttonClasses("primary", "lg", "w-full")}>
-                Open demo dashboard <ArrowRight className="h-4 w-4" />
-              </Link>
-              <p className="text-center text-[11px] text-ink-400">
-                Set <code className="rounded bg-ink-100 px-1 py-0.5 font-mono text-[10px]">NEXT_PUBLIC_SUPABASE_URL</code>{" "}
-                to connect a live workspace.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-6">
-              <LoginForm />
-            </div>
-          )}
+          <div className="mt-6 space-y-3">
+            <Link href="/dashboard" className={buttonClasses("primary", "lg", "w-full")}>
+              Open dashboard <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/settings" className={buttonClasses("secondary", "lg", "w-full")}>
+              Connection settings
+            </Link>
+            <p className="text-center text-[11px] leading-relaxed text-ink-400">
+              Start “CRM: Agent serve (Settings connector)” in VS Code, then save the token shown in its terminal.
+            </p>
+          </div>
         </div>
       </div>
     </div>

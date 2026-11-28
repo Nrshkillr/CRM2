@@ -1,4 +1,4 @@
-"""Tests for :mod:`innoventry_sync.h2dump` using tiny synthetic H2 dumps."""
+"""Tests for :mod:`innoventry_sync.h2dump` using tiny fixture H2 dumps."""
 from __future__ import annotations
 
 import hashlib

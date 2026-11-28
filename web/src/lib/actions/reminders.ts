@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSupabaseServerClient, isDemoMode } from "@/lib/supabase/server";
+import { mutateAgentRecord } from "@/lib/agent/client";
+import { requirePermission } from "@/lib/auth";
 
 async function updateReminder(id: string, values: Record<string, unknown>) {
-  if (isDemoMode() || !id) return;
-  const supabase = await createSupabaseServerClient();
-  await supabase.from("reminders").update(values).eq("id", id);
+  await requirePermission("reminders.write");
+  if (!id) return;
+  await mutateAgentRecord("reminders", "update", { id, ...values });
   revalidatePath("/reminders");
   revalidatePath("/dashboard");
 }
@@ -14,7 +15,7 @@ async function updateReminder(id: string, values: Record<string, unknown>) {
 export async function completeReminder(formData: FormData) {
   await updateReminder(String(formData.get("id") ?? ""), {
     status: "done",
-    completed_at: new Date().toISOString(),
+    completedAt: new Date().toISOString(),
   });
 }
 
@@ -23,7 +24,7 @@ export async function snoozeReminder(formData: FormData) {
   due.setDate(due.getDate() + 3);
   await updateReminder(String(formData.get("id") ?? ""), {
     status: "pending",
-    due_at: due.toISOString(),
+    dueAt: due.toISOString(),
   });
 }
 
@@ -32,10 +33,13 @@ export async function dismissReminder(formData: FormData) {
 }
 
 export async function completeFollowUp(formData: FormData) {
-  if (isDemoMode()) return;
+  await requirePermission("reminders.write");
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  const supabase = await createSupabaseServerClient();
-  await supabase.from("follow_up_tasks").update({ status: "done", completed_at: new Date().toISOString() }).eq("id", id);
+  await mutateAgentRecord("follow_ups", "update", {
+    id,
+    status: "done",
+    completedAt: new Date().toISOString(),
+  });
   revalidatePath("/reminders");
 }

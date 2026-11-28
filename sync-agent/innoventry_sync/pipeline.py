@@ -70,6 +70,9 @@ class SyncPipeline:
         return usable[0]
 
     def _snapshot_dict(self, candidate: BackupCandidate, manifest: dict, batch: NormalizedBatch, dump) -> dict:
+        diagnostics = dict(batch.diagnostics)
+        if batch.company:
+            diagnostics["company"] = batch.company
         return {
             "id": candidate.snapshot_id,
             "company": self.config.company,
@@ -79,7 +82,7 @@ class SyncPipeline:
             "source_path": manifest.get("source_path"),
             "mirrored_path": manifest.get("mirror_path"),
             "counts": batch.counts(),
-            "diagnostics": batch.diagnostics,
+            "diagnostics": diagnostics,
             "warnings": batch.warnings,
             "imported_at": now_iso(),
         }
@@ -87,6 +90,7 @@ class SyncPipeline:
     @staticmethod
     def _entities(batch: NormalizedBatch) -> dict[str, list[dict[str, Any]]]:
         return {
+            "company": [batch.company] if batch.company else [],
             "customers": batch.customers,
             "suppliers": batch.suppliers,
             "products": batch.products,

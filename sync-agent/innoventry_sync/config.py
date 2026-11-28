@@ -34,6 +34,18 @@ class SupabaseConfig:
 
 
 @dataclass
+class ServerConfig:
+    host: str = "127.0.0.1"
+    port: int = 8787
+    token: str = ""
+    token_file: str = "storage/agent.token"
+
+    @property
+    def is_loopback(self) -> bool:
+        return self.host.lower() in {"127.0.0.1", "localhost", "::1"}
+
+
+@dataclass
 class AgentConfig:
     repo_root: Path
     backup_root: Path
@@ -48,6 +60,8 @@ class AgentConfig:
     keep_extracted_sql: bool = False
     poll_seconds: int = 30
     supabase: SupabaseConfig = field(default_factory=SupabaseConfig)
+    server: ServerConfig = field(default_factory=ServerConfig)
+    organization_id: str = ""
     source_system: str = "innoventry"
 
     @property
@@ -64,7 +78,8 @@ class AgentConfig:
         return self.mirror_root / self.company_slug
 
     def ensure_directories(self) -> None:
-        for path in (self.mirror_root, self.work_root, self.db_path.parent, self.log_path.parent):
+        token_parent = Path(self.server.token_file).parent
+        for path in (self.mirror_root, self.work_root, self.db_path.parent, self.log_path.parent, token_parent):
             path.mkdir(parents=True, exist_ok=True)
 
 
@@ -78,6 +93,7 @@ def load_config(config_path: str | Path | None = None) -> AgentConfig:
 
     agent = raw.get("agent", {})
     supabase = raw.get("supabase", {})
+    server_raw = raw.get("server", {})
 
     backup_root = Path(
         os.environ.get("INNOVENTRY_BACKUP_ROOT")
@@ -100,6 +116,27 @@ def load_config(config_path: str | Path | None = None) -> AgentConfig:
         db_path = repo_root / db_path
     if not log_path.is_absolute():
         log_path = repo_root / log_path
+
+    token_file = Path(
+        os.environ.get("CRM_AGENT_TOKEN_FILE")
+        or server_raw.get("token_file")
+        or "storage/agent.token"
+    )
+    if not token_file.is_absolute():
+        token_file = repo_root / token_file
+    server = ServerConfig(
+        host=os.environ.get("CRM_AGENT_HOST") or server_raw.get("host") or "127.0.0.1",
+        port=int(os.environ.get("CRM_AGENT_PORT") or server_raw.get("port") or 8787),
+        token=os.environ.get("CRM_AGENT_TOKEN") or server_raw.get("token") or "",
+        token_file=str(token_file),
+    )
+
+    organization_id = (
+        os.environ.get("CRM_ORG_ID")
+        or agent.get("organization_id")
+        or supabase.get("org_id")
+        or ""
+    )
 
     sb = SupabaseConfig(
         url=(os.environ.get("SUPABASE_URL") or supabase.get("url") or "").rstrip("/"),
@@ -126,4 +163,6 @@ def load_config(config_path: str | Path | None = None) -> AgentConfig:
         keep_extracted_sql=bool(agent.get("keep_extracted_sql", False)),
         poll_seconds=int(agent.get("poll_seconds") or 30),
         supabase=sb,
+        server=server,
+        organization_id=organization_id,
     )

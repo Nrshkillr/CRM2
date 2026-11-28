@@ -142,11 +142,9 @@ function Brand() {
 
 export function AppShell({
   user,
-  demo,
   children,
 }: {
   user: SessionUser;
-  demo: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -166,14 +164,10 @@ export function AppShell({
           <div className="rounded-xl bg-white/[0.04] p-3 ring-1 ring-inset ring-white/[0.06]">
             <div className="flex items-center gap-2">
               <Sparkles className="h-3.5 w-3.5 text-brand-300" />
-              <p className="text-[11px] font-semibold text-white/80">
-                {demo ? "Demo workspace" : "Connected workspace"}
-              </p>
+              <p className="text-[11px] font-semibold text-white/80">Connected workspace</p>
             </div>
             <p className="mt-1 text-[10px] leading-relaxed text-white/40">
-              {demo
-                ? "Sample data from a verified backup. Read-only in demo mode."
-                : "Synced from Innoventry backups. Source data stays read-only."}
+              Synced from Innoventry backups. Source data stays read-only.
             </p>
             <Link href="/settings" className="mt-2 inline-block text-[10px] font-semibold text-brand-300 hover:text-brand-200">
               View sync settings →
@@ -223,15 +217,9 @@ export function AppShell({
           <span className="text-xs text-ink-400">FY 2026–27</span>
         </div>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          {demo ? (
-            <Badge tone="warning" dot className="hidden sm:inline-flex">
-              Demo data
-            </Badge>
-          ) : (
-            <Badge tone="success" dot className="hidden sm:inline-flex">
-              Live
-            </Badge>
-          )}
+          <Badge tone="success" dot className="hidden sm:inline-flex">
+            Live
+          </Badge>
           <Link
             href="/reminders"
             className="relative rounded-lg p-2 text-ink-500 hover:bg-ink-100 hover:text-ink-800"

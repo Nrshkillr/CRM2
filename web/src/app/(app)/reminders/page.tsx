@@ -9,7 +9,6 @@ import {
   PageHeader,
 } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { demoMode } from "@/lib/auth";
 import { listFollowUps, listReminders } from "@/lib/data";
 import { formatDate, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -41,7 +40,6 @@ export default async function RemindersPage({
     listReminders({ status, pageSize: 50 }),
     listFollowUps({ status: "open" }),
   ]);
-  const readOnly = demoMode();
 
   return (
     <div>
@@ -60,12 +58,6 @@ export default async function RemindersPage({
           </>
         }
       />
-
-      {readOnly ? (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-[11px] text-amber-900">
-          Demo mode is read-only. Connect Supabase to complete, snooze and create reminders.
-        </div>
-      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-4">
@@ -133,7 +125,7 @@ export default async function RemindersPage({
                         <span>{reminder.assignedTo || "Unassigned"}</span>
                       </div>
                     </div>
-                    {reminder.status === "pending" && !readOnly ? (
+                    {reminder.status === "pending" ? (
                       <div className="flex items-center gap-1.5 no-print">
                         <form action={completeReminder}>
                           <input type="hidden" name="id" value={reminder.id} />
@@ -189,14 +181,12 @@ export default async function RemindersPage({
                   </div>
                   <div className="mt-2 flex items-center justify-between">
                     <span className="text-[10px] text-ink-400">{task.assignedTo || "Unassigned"}</span>
-                    {!readOnly ? (
-                      <form action={completeFollowUp}>
-                        <input type="hidden" name="id" value={task.id} />
-                        <button type="submit" className="text-[10px] font-semibold text-brand-700 hover:text-brand-800">
-                          Mark done
-                        </button>
-                      </form>
-                    ) : null}
+                    <form action={completeFollowUp}>
+                      <input type="hidden" name="id" value={task.id} />
+                      <button type="submit" className="text-[10px] font-semibold text-brand-700 hover:text-brand-800">
+                        Mark done
+                      </button>
+                    </form>
                   </div>
                 </li>
               ))}

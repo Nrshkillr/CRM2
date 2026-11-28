@@ -81,7 +81,7 @@ Snapshot `LIBERTY ENTERPRISES GST::2026-11-25_21_33_33` has local status `import
 
 - **Payment/received mismatch:** `INV-00656` (received 60,000 plus return 4,560 against 60,000) and `INV-00823` (received 1,700 plus return 850 against 850) are classified as `overpaid`. Amounts are preserved exactly and still need business review.
 - **Stock movement:** product stock derived from `INV_STOCK_DETAIL_LINE` has negative net movements for some items. This indicates missing opening-stock reconciliation; treat these values as movement-derived snapshots, not authoritative opening stock.
-- **Purchases and returns:** this snapshot contains no usable purchase or return source data. Demo purchases and returns are synthetic placeholders.
+- **Purchases and returns:** this snapshot contains no usable purchase or return source data. The CRM shows truthful empty states for both sections; no placeholder records are generated.
 - **Payment dates:** because payments are embedded in invoice lines, the CRM records the invoice date as the payment date and preserves a source note explaining this.
 - **Validation safety:** any declared-count mismatch, unknown invoice customer, missing invoice total, payment referencing an unknown invoice, or negative received amount fails the import rather than producing partial records.
 

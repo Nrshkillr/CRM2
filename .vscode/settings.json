@@ -8,7 +8,6 @@
     "**/node_modules": true,
     "**/.next": true,
     "storage/mirror/**": true,
-    "storage/work/**": true,
-    "web/src/data/demo.json": true
+    "storage/work/**": true
   }
 }
