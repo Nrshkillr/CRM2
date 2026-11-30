@@ -93,6 +93,12 @@ async function request<T>(apiPath: string, init?: RequestInit, override?: Partia
   }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 401) {
+      throw new AgentError(
+        "The agent rejected that token. Copy the current token from the agent terminal or storage/agent.token and save it in Settings.",
+        401,
+      );
+    }
     throw new AgentError(String(body.error ?? `Agent request failed (${response.status})`), response.status);
   }
   return body as T;

@@ -79,6 +79,8 @@ Only loopback URLs are accepted. The real token is written server-side to `stora
 
 If Settings is configured before the agent is running, **Test connection** reports that the agent cannot be reached and tells you to start the connector task.
 
+If you see `{"error":"unauthorized"}`, the web side used an old token. Copy the current token from the agent terminal or `storage/agent.token`, paste it into **Agent token**, and select **Save connection**. You can also close and restart the web server if its terminal still has an old `CRM_AGENT_TOKEN` environment variable.
+
 ## 5. Agent commands
 
 Run from the repository root:

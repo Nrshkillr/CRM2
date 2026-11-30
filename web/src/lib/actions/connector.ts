@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { testAgentConnection, runAgentSync } from "@/lib/agent/client";
-import { readConnectorConfig, writeConnectorConfig } from "@/lib/agent/config";
+import {
+  connectorTokenCandidates,
+  readConnectorConfig,
+  writeConnectorConfig,
+} from "@/lib/agent/config";
 import { requirePermission } from "@/lib/auth";
 
 export type ConnectorActionState = {
@@ -37,6 +41,30 @@ function revalidateApp() {
   }
 }
 
+/** Try the explicit token first, then saved/env/file tokens until one works. */
+async function connect(url: string, enteredToken: string) {
+  const explicit = enteredToken.trim();
+  if (explicit) {
+    const health = await testAgentConnection({ url, token: explicit });
+    return { token: explicit, health };
+  }
+
+  const candidates = await connectorTokenCandidates();
+  if (candidates.length === 0) {
+    throw new Error("Enter the agent token shown when the agent started.");
+  }
+  let lastError: unknown;
+  for (const token of candidates) {
+    try {
+      const health = await testAgentConnection({ url, token });
+      return { token, health };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError ?? new Error("The agent rejected every available token.");
+}
+
 export async function saveConnectorAction(
   _previous: ConnectorActionState,
   formData: FormData,
@@ -45,14 +73,7 @@ export async function saveConnectorAction(
   const url = String(formData.get("url") ?? "").trim();
   const enteredToken = String(formData.get("token") ?? "").trim();
   try {
-    let currentToken = "";
-    try {
-      currentToken = (await readConnectorConfig()).token;
-    } catch {
-      // A previously invalid URL must not prevent saving a corrected one.
-    }
-    const token = enteredToken || currentToken;
-    await testAgentConnection({ url, token });
+    const { token } = await connect(url, enteredToken);
     await writeConnectorConfig({ url, token, lastTestedAt: new Date().toISOString() });
     revalidateApp();
     return { status: "success", message: "Connected. The local Innoventry agent is ready." };
@@ -64,10 +85,11 @@ export async function saveConnectorAction(
 export async function testConnectorAction(_previous: ConnectorActionState): Promise<ConnectorActionState> {
   await requirePermission("settings.write");
   try {
-    const [health, config] = await Promise.all([testAgentConnection(), readConnectorConfig()]);
+    const config = await readConnectorConfig();
+    const { token, health } = await connect(config.url, "");
     await writeConnectorConfig({
       url: config.url,
-      token: config.token,
+      token,
       lastTestedAt: new Date().toISOString(),
     });
     return {

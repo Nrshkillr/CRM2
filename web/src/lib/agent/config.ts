@@ -46,6 +46,16 @@ export function maskToken(token: string): string {
   return `${token.slice(0, 4)}••••••••${token.slice(-4)}`;
 }
 
+async function readSavedConnectorConfig(): Promise<Partial<ConnectorConfig>> {
+  try {
+    return JSON.parse(
+      await fs.readFile(/* turbopackIgnore: true */ connectorConfigPath(), "utf8"),
+    ) as Partial<ConnectorConfig>;
+  } catch {
+    return {};
+  }
+}
+
 async function readTokenFile(): Promise<string> {
   try {
     const value = await fs.readFile(path.join(storageDir(), "agent.token"), "utf8");
@@ -55,15 +65,17 @@ async function readTokenFile(): Promise<string> {
   }
 }
 
+/** Tokens worth trying when Settings has no explicitly entered token. */
+export async function connectorTokenCandidates(): Promise<string[]> {
+  const saved = await readSavedConnectorConfig();
+  const candidates = [saved.token, process.env.CRM_AGENT_TOKEN, await readTokenFile()]
+    .map((value) => value?.trim() ?? "")
+    .filter(Boolean);
+  return [...new Set(candidates)];
+}
+
 export async function readConnectorConfig(): Promise<ConnectorConfig> {
-  let saved: Partial<ConnectorConfig> = {};
-  try {
-    saved = JSON.parse(
-      await fs.readFile(/* turbopackIgnore: true */ connectorConfigPath(), "utf8"),
-    ) as Partial<ConnectorConfig>;
-  } catch {
-    saved = {};
-  }
+  const saved = await readSavedConnectorConfig();
 
   const url = saved.url ? validateAgentUrl(saved.url) : validateAgentUrl(process.env.CRM_AGENT_URL || DEFAULT_AGENT_URL);
   const token =
