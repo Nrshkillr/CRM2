@@ -53,9 +53,12 @@ The agent exposes these token-protected endpoints:
 | `GET /health` | Connection test and source-safety status |
 | `GET /status` | Snapshot and record counts |
 | `GET /dataset` | Full local mirror used by the web app |
+| `GET /source` | Active company, database path, and available companies |
 | `GET /discover` | Backup candidates for the configured company |
 | `POST /sync` | Trigger a verified backup check/import |
 | `POST /retry` | Retry optional pending Supabase uploads |
+| `POST /source` | Switch company/backup root and its local database |
+| `POST /token/rotate` | Generate a new loopback token |
 | `POST /crm` | Create/update/delete CRM-owned workflow records |
 
 ## 4. Start the web app and connect Settings
@@ -81,6 +84,32 @@ If Settings is configured before the agent is running, **Test connection** repor
 
 If you see `{"error":"unauthorized"}`, the web side used an old token. Copy the current token from the agent terminal or `storage/agent.token`, paste it into **Agent token**, and select **Save connection**. You can also close and restart the web server if its terminal still has an old `CRM_AGENT_TOKEN` environment variable.
 
+## 4b. See and switch the connected company
+
+Open **Settings → Connected source**. It shows:
+
+- active company name
+- backup root and exact company folder
+- local SQLite database path
+- mirror folder
+- latest snapshot ID, source file, and SHA-256
+- masked connector token
+
+The company drop-down lists every company folder found under the backup root. Choosing one and selecting **Switch source** gives that company its own database. Then select **Check for new backup** to import it.
+
+You can do the same from the command line:
+
+```powershell
+$env:PYTHONPATH="sync-agent"
+
+python -m innoventry_sync companies
+python -m innoventry_sync use --company "LIBERTY TOYS" --backup-root "C:\Innoventry\backup"
+python -m innoventry_sync token
+python -m innoventry_sync token --rotate
+```
+
+If the agent is already running, restart it after a CLI `use`/`token --rotate`, or perform the change in Settings so the running agent updates immediately.
+
 ## 5. Agent commands
 
 Run from the repository root:
@@ -88,6 +117,9 @@ Run from the repository root:
 ```powershell
 $env:PYTHONPATH="sync-agent"
 
+python -m innoventry_sync companies
+python -m innoventry_sync use --company "LIBERTY ENTERPRISES GST"
+python -m innoventry_sync token
 python -m innoventry_sync discover --json
 python -m innoventry_sync status
 python -m innoventry_sync sync --dry-run

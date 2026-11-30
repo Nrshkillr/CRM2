@@ -111,6 +111,6 @@ Status labels:
 
 **Goal:** prove local correctness and prepare a safe optional rollout.
 
-**Complete locally:** source hash verification, agent status, source inventory, 27 Python unit tests, typecheck, build, connected-agent smoke tests, CSV export, and connector auth checks.
+**Complete locally:** source hash verification, agent status, source inventory, 30 Python unit tests, typecheck, build, connected-agent smoke tests, CSV export, connector auth checks, and company switching/token rotation checks.
 
 **Pending:** business review of mismatches and stock, Windows service hardening, then optional Supabase enablement and hosted validation. **No cloud deployment or live Supabase validation has happened.**

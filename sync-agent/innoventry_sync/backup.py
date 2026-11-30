@@ -20,7 +20,7 @@ import time
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
 from .config import AgentConfig
 
@@ -68,6 +68,26 @@ class BackupCandidate:
             if f.kind == "zip":
                 return f
         return self.files[0] if self.files else None
+
+
+@dataclass
+class CompanySummary:
+    name: str
+    folder: Path
+    backup_count: int
+    latest_folder: str | None = None
+    latest_file: str | None = None
+    problems: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "folder": str(self.folder),
+            "backupCount": self.backup_count,
+            "latestFolder": self.latest_folder,
+            "latestFile": self.latest_file,
+            "problems": self.problems,
+        }
 
 
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
@@ -150,6 +170,49 @@ def discover_backups(config: AgentConfig, company: str | None = None) -> list[Ba
         if not candidate.files and not candidate.problems:
             candidate.problems.append("no .zip or .sql backup file in folder")
     return candidates
+
+
+def discover_companies(config: AgentConfig) -> list[CompanySummary]:
+    """List company folders and their most recent backup without modifying them."""
+    root = config.backup_root
+    if not root.is_dir():
+        raise BackupError(f"backup root not found (read access required): {root}")
+    summaries: list[CompanySummary] = []
+    for folder in sorted(root.iterdir(), key=lambda p: p.name):
+        if not folder.is_dir():
+            continue
+        backups: list[tuple[str, Path]] = []
+        problems: list[str] = []
+        try:
+            for backup_folder in folder.iterdir():
+                if not backup_folder.is_dir():
+                    continue
+                files = [
+                    p
+                    for p in backup_folder.iterdir()
+                    if p.is_file()
+                    and p.suffix.lower() in {".zip", ".sql"}
+                    and p.stat().st_size > 1024
+                ]
+                if files:
+                    backups.append((backup_folder.name, max(files, key=lambda p: p.stat().st_mtime)))
+        except OSError as exc:
+            problems.append(f"cannot list backups: {exc}")
+        backups.sort(key=lambda item: item[0], reverse=True)
+        latest = backups[0] if backups else None
+        if not latest and not problems:
+            problems.append("no backup files found")
+        summaries.append(
+            CompanySummary(
+                name=folder.name,
+                folder=folder,
+                backup_count=len(backups),
+                latest_folder=latest[0] if latest else None,
+                latest_file=latest[1].name if latest else None,
+                problems=problems,
+            )
+        )
+    return summaries
 
 
 def wait_until_stable(

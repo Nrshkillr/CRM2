@@ -61,6 +61,28 @@ export type AgentStatus = {
   time: string;
 };
 
+export type AgentCompany = {
+  name: string;
+  folder: string;
+  backupCount: number;
+  latestFolder: string | null;
+  latestFile: string | null;
+  problems: string[];
+};
+
+export type AgentSource = {
+  company: string;
+  backupRoot: string;
+  companyFolder: string;
+  databasePath: string;
+  mirrorFolder: string;
+  organizationId: string;
+  latestSnapshot: Record<string, unknown> | null;
+  activeSourcePath: string;
+  updatedAt: string;
+  companies: AgentCompany[];
+};
+
 export class AgentError extends Error {
   constructor(
     message: string,
@@ -110,6 +132,24 @@ export function testAgentConnection(override?: Partial<ConnectorConfig>): Promis
 
 export function getAgentStatus(): Promise<AgentStatus> {
   return request<AgentStatus>("/status");
+}
+
+export function getAgentSource(): Promise<AgentSource> {
+  return request<AgentSource>("/source");
+}
+
+export function switchAgentSource(company: string, backupRoot?: string): Promise<AgentSource> {
+  return request<AgentSource>("/source", {
+    method: "POST",
+    body: JSON.stringify({ company, backupRoot: backupRoot || null }),
+  });
+}
+
+export function rotateAgentToken(): Promise<{ ok: boolean; token: string }> {
+  return request<{ ok: boolean; token: string }>("/token/rotate", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
 }
 
 export const getAgentDataset = cache(async (): Promise<AgentDataset> => request<AgentDataset>("/dataset"));

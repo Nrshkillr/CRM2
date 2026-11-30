@@ -26,11 +26,12 @@ import { getSessionUser } from "@/lib/auth";
 import { getSettings, listSyncHistory } from "@/lib/data";
 import { can, roleLabel, type Permission } from "@/lib/permissions";
 import type { OrgSettings, SessionUser, SyncEntry } from "@/lib/data/types";
-import { agentHealthMessage, getAgentStatus } from "@/lib/agent/client";
+import { agentHealthMessage, getAgentSource, getAgentStatus, type AgentSource } from "@/lib/agent/client";
 import { maskToken, readConnectorConfig } from "@/lib/agent/config";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ConnectorPanel } from "./connector-panel";
+import { SourcePanel } from "./source-panel";
 
 export const metadata = { title: "Settings" };
 
@@ -59,13 +60,14 @@ export default async function SettingsPage() {
     email: "",
     booksFrom: "",
   };
-  const [companyResult, syncResult, user, config, health, agentStatus] = await Promise.all([
+  const [companyResult, syncResult, user, config, health, agentStatus, source] = await Promise.all([
     getSettings().catch(() => fallbackCompany),
     listSyncHistory().catch(() => [] as SyncEntry[]),
     getSessionUser(),
     readConnectorConfig(),
     agentHealthMessage(),
     getAgentStatus().catch(() => null),
+    getAgentSource().catch(() => null as AgentSource | null),
   ]);
   const company = companyResult;
   const syncHistory = syncResult;
@@ -93,6 +95,10 @@ export default async function SettingsPage() {
         lastTestedAt={config.lastTestedAt ?? null}
         recordCount={agentStatus?.stats?.records ?? 0}
       />
+
+      <div className="mt-4">
+        <SourcePanel source={source} tokenMasked={maskToken(config.token)} connected={connected} />
+      </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">

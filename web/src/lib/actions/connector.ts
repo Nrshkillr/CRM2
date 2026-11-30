@@ -1,7 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { testAgentConnection, runAgentSync } from "@/lib/agent/client";
+import {
+  rotateAgentToken,
+  runAgentSync,
+  switchAgentSource,
+  testAgentConnection,
+} from "@/lib/agent/client";
 import {
   connectorTokenCandidates,
   readConnectorConfig,
@@ -96,6 +101,42 @@ export async function testConnectorAction(_previous: ConnectorActionState): Prom
       status: "success",
       message: `Connected to ${health.company} (agent ${health.version}).`,
     };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function switchSourceAction(
+  _previous: ConnectorActionState,
+  formData: FormData,
+): Promise<ConnectorActionState> {
+  await requirePermission("settings.write");
+  const company = String(formData.get("company") ?? "").trim();
+  const backupRoot = String(formData.get("backupRoot") ?? "").trim();
+  try {
+    const source = await switchAgentSource(company, backupRoot || undefined);
+    revalidateApp();
+    return {
+      status: "success",
+      message: `Now reading ${source.company} from ${source.databasePath}. Run a sync to import it.`,
+    };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function rotateTokenAction(_previous: ConnectorActionState): Promise<ConnectorActionState> {
+  await requirePermission("settings.write");
+  try {
+    const { token } = await rotateAgentToken();
+    const config = await readConnectorConfig();
+    await writeConnectorConfig({
+      url: config.url,
+      token,
+      lastTestedAt: new Date().toISOString(),
+    });
+    revalidateApp();
+    return { status: "success", message: "New token generated and saved in Settings." };
   } catch (error) {
     return failure(error);
   }

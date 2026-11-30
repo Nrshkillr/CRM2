@@ -66,10 +66,14 @@ From the repository root:
 
 ```powershell
 $env:PYTHONPATH="sync-agent"
-python -m innoventry_sync discover
+python -m innoventry_sync companies
+python -m innoventry_sync use --company "LIBERTY ENTERPRISES GST"
+python -m innoventry_sync token
 python -m innoventry_sync status
 python -m innoventry_sync serve
 ```
+
+`companies` lists every company folder found under the backup root and marks the active one. `use` selects a company/backup root and stores the choice in `storage/active-source.json`. Each company has its own SQLite database, so records can never be mixed. `token` prints the current token; `token --rotate` generates a new one.
 
 `serve` binds only to `127.0.0.1:8787` and prints a bearer token on first run. The token is saved in `storage/agent.token` and is never sent to the browser. In VS Code, use the task **CRM: Agent serve (Settings connector)**.
 
@@ -89,6 +93,7 @@ Open `http://localhost:3000`, go to **Settings**, enter the agent URL (`http://1
 
 - Imported sales, customer, product, supplier, and payment fields are source-derived and read-only in the CRM.
 - CRM-owned workflow records (dispatches, reminders, follow-ups, expenses, notifications) are stored in the agent's `crm_records` table through `/crm` and are never overwritten by sync payloads.
+- Settings shows exactly which company folder, source path, checksum, and local database are active. You can switch companies or rotate the token there without editing TOML files.
 - Stable UUIDv5 IDs are derived from `{org_id}:{entity}:{source_id}` with a fixed namespace, so retries do not duplicate records.
 - Payment reminders are derived from real invoice due dates and outstanding amounts. Completing or snoozing a reminder stores an override in the local CRM mirror.
 - Purchases and returns have no real source data in this backup; those pages render truthful empty states.

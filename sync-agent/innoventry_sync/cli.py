@@ -17,9 +17,10 @@ import logging
 import sys
 from pathlib import Path
 
-from .backup import BackupError, discover_backups
+from .backup import BackupError, discover_backups, discover_companies
 from .config import load_config
 from .pipeline import SyncPipeline
+from .source import write_active_source
 
 
 def configure_logging(log_path: Path) -> None:
@@ -62,6 +63,44 @@ def cmd_discover(args, config) -> int:
             print(f"{row['folder']}  {row['kind'] or '?':4}  {size/1024/1024:8.2f} MB  {row['file'] or ''}")
             for problem in row["problems"]:
                 print(f"    ! {problem}")
+    return 0
+
+
+def cmd_companies(args, config) -> int:
+    items = discover_companies(config)
+    rows = [item.to_dict() for item in items]
+    if args.json:
+        print_json({"backupRoot": str(config.backup_root), "activeCompany": config.company, "companies": rows})
+        return 0
+    print(f"Backup root: {config.backup_root}")
+    print(f"Connected company: {config.company}\n")
+    for row in rows:
+        marker = "*" if row["name"] == config.company else " "
+        latest = f"{row['latestFolder'] or '-'} / {row['latestFile'] or '-'}"
+        print(f"{marker} {row['name']}  backups={row['backupCount']}  latest={latest}")
+        for problem in row["problems"]:
+            print(f"    ! {problem}")
+    if not rows:
+        print("No company folders were found. Check INNOVENTRY_BACKUP_ROOT.")
+    return 0
+
+
+def cmd_use(args, config) -> int:
+    source = write_active_source(
+        config, company=args.company, backup_root=args.backup_root
+    )
+    print_json(source)
+    print("\nSelected source saved. Restart the agent, or switch from CRM Settings, to activate it.")
+    return 0
+
+
+def cmd_token(args, config) -> int:
+    from .local_server import resolve_token, rotate_token
+
+    token = rotate_token(config) if args.rotate else resolve_token(config)
+    print(token)
+    if args.rotate:
+        print("Token rotated. Restart any running agent so it uses the new token.")
     return 0
 
 
@@ -139,6 +178,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--once", action="store_true", help="run one scan and exit")
     p.set_defaults(func=None)
 
+    p = sub.add_parser("companies", help="list Innoventry companies and their latest backups")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_companies)
+
+    p = sub.add_parser("use", help="select the company/backup root the CRM reads")
+    p.add_argument("--company", required=True, help="exact company folder name")
+    p.add_argument("--backup-root", default=None, help="optional alternate backup root folder")
+    p.set_defaults(func=cmd_use)
+
+    p = sub.add_parser("token", help="show or rotate the local agent token")
+    p.add_argument("--rotate", action="store_true", help="generate a new token")
+    p.set_defaults(func=cmd_token)
+
     p = sub.add_parser("serve", help="run the loopback connector used by CRM Settings")
     p.add_argument("--host", default=None, help="loopback host (default: 127.0.0.1)")
     p.add_argument("--port", type=int, default=None, help="port (default: 8787)")
@@ -162,7 +214,11 @@ def main(argv: list[str] | None = None) -> int:
 
         serve(config, host=args.host, port=args.port)
         return 0
-    return args.func(args, config)
+    try:
+        return args.func(args, config)
+    except (BackupError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

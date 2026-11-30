@@ -17,23 +17,34 @@ import tempfile
 import threading
 import uuid
 import zipfile
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from .backup import BackupError, discover_backups
+from .backup import BackupError, discover_backups, discover_companies
 from .config import AgentConfig
 from .h2dump import DumpError, load_dump
 from .pipeline import SyncPipeline
+from .source import apply_active_source, source_summary, write_active_source
 from .store import Store
 
 log = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 12 * 1024 * 1024
 CRM_ENTITIES = {"dispatches", "reminders", "follow_ups", "expenses", "notifications"}
+
+
+@dataclass
+class AgentState:
+    """Mutable server state so Settings can switch sources and rotate tokens."""
+
+    config: AgentConfig
+    store: Store
+    token: str
+    lock: threading.Lock
 
 
 def _date(value: Any) -> str:
@@ -60,6 +71,24 @@ def resolve_token(config: AgentConfig) -> str:
         # Windows ignores POSIX permissions; the file remains local-only.
         pass
     print(f"Generated CRM agent token at {token_file}")
+    return token
+
+
+def rotate_token(config: AgentConfig) -> str:
+    """Generate a new token in the token file and return it."""
+    if config.server.token.strip():
+        raise ValueError(
+            "The agent token is set in configuration. Remove CRM_AGENT_TOKEN and [server].token first."
+        )
+    token_file = Path(config.server.token_file)
+    token = secrets.token_urlsafe(36)
+    token_file.parent.mkdir(parents=True, exist_ok=True)
+    token_file.write_text(token + "\n", encoding="utf-8")
+    try:
+        token_file.chmod(0o600)
+    except OSError:
+        pass
+    print(f"Rotated CRM agent token at {token_file}")
     return token
 
 
@@ -213,7 +242,7 @@ class AgentHandler(BaseHTTPRequestHandler):
     server_version = "TradebookAgent/1.0"
 
     @property
-    def agent(self) -> tuple[AgentConfig, Store, str, threading.Lock]:
+    def agent(self) -> AgentState:
         return self.server.agent  # type: ignore[attr-defined]
 
     def log_message(self, format: str, *args: Any) -> None:
@@ -221,7 +250,7 @@ class AgentHandler(BaseHTTPRequestHandler):
 
     def _authorized(self) -> bool:
         header = self.headers.get("Authorization", "")
-        expected = f"Bearer {self.agent[2]}"
+        expected = f"Bearer {self.agent.token}"
         return hmac.compare_digest(header, expected)
 
     def _send_json(self, status: int, payload: Any) -> None:
@@ -251,7 +280,13 @@ class AgentHandler(BaseHTTPRequestHandler):
         return value
 
     def _routes_get(self, path: str) -> Any:
-        config, store, _, _ = self.agent
+        state = self.agent
+        config, store = state.config, state.store
+        if path == "/source":
+            return {
+                **source_summary(config, store),
+                "companies": [item.to_dict() for item in discover_companies(config)],
+            }
         if path == "/health":
             return {
                 "status": "ok",
@@ -284,7 +319,29 @@ class AgentHandler(BaseHTTPRequestHandler):
         return None
 
     def _routes_post(self, path: str, body: dict[str, Any]) -> Any:
-        config, store, _, lock = self.agent
+        state = self.agent
+        config, store, lock = state.config, state.store, state.lock
+        if path == "/token/rotate":
+            with lock:
+                token = rotate_token(config)
+                state.token = token
+            return {"ok": True, "token": token}
+        if path == "/source":
+            with lock:
+                backup_root = body.get("backupRoot")
+                source = write_active_source(
+                    state.config,
+                    company=str(body.get("company") or ""),
+                    backup_root=Path(str(backup_root)) if backup_root else None,
+                )
+                new_config = apply_active_source(state.config, source)
+                new_config.ensure_directories()
+                state.config = new_config
+                state.store = Store(new_config.db_path)
+                return {
+                    **source_summary(state.config, state.store),
+                    "companies": [item.to_dict() for item in discover_companies(state.config)],
+                }
         if path == "/sync":
             with lock:
                 pipeline = SyncPipeline(config, store)
@@ -369,7 +426,7 @@ def serve(config: AgentConfig, *, host: str | None = None, port: int | None = No
     token = resolve_token(config)
     store = Store(config.db_path)
     server = ThreadingHTTPServer((bind_host, bind_port), AgentHandler)
-    server.agent = (config, store, token, threading.Lock())  # type: ignore[attr-defined]
+    server.agent = AgentState(config, store, token, threading.Lock())  # type: ignore[attr-defined]
     print(f"Tradebook agent listening on http://{bind_host}:{bind_port}")
     print("Use the token printed above in CRM Settings. Source backups are never written to.")
     try:

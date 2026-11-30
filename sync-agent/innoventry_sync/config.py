@@ -6,6 +6,7 @@ through environment variables so they never have to live in a tracked file.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import tomllib
@@ -105,6 +106,22 @@ def load_config(config_path: str | Path | None = None) -> AgentConfig:
     work_root = Path(os.environ.get("CRM_WORK_ROOT") or agent.get("work_root") or "storage/work")
     db_path = Path(os.environ.get("CRM_DB_PATH") or agent.get("db_path") or "storage/agent.db")
     log_path = Path(os.environ.get("CRM_LOG_PATH") or agent.get("log_path") or "storage/logs/sync.log")
+
+    # A source chosen in Settings or with `innoventry_sync use` is the default,
+    # but explicit environment variables still win for advanced setups.
+    active_path = repo_root / "storage" / "active-source.json"
+    if active_path.is_file():
+        try:
+            active = json.loads(active_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            active = {}
+        if isinstance(active, dict):
+            if not os.environ.get("INNOVENTRY_COMPANY") and active.get("company"):
+                company = str(active["company"])
+            if not os.environ.get("INNOVENTRY_BACKUP_ROOT") and active.get("backupRoot"):
+                backup_root = Path(str(active["backupRoot"]))
+            if not os.environ.get("CRM_DB_PATH") and active.get("dbPath"):
+                db_path = Path(str(active["dbPath"]))
 
     if not backup_root.is_absolute():
         backup_root = repo_root / backup_root

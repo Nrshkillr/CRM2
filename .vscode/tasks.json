@@ -68,6 +68,28 @@
       "problemMatcher": []
     },
     {
+      "label": "CRM: List companies",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "innoventry_sync", "companies"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "PYTHONPATH": "sync-agent" }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CRM: Show agent token",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "innoventry_sync", "token"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "PYTHONPATH": "sync-agent" }
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "CRM: Agent status",
       "type": "shell",
       "command": "python",

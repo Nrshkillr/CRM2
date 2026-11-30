@@ -68,7 +68,7 @@ Completed locally:
 - Loopback agent service with token auth and sync trigger.
 - Web Settings connector with masked token display, test connection, status, and sync action.
 - Web dashboard over real mirrored records, with truthful purchase/return empty states.
-- 27 Python unit tests covering parsing, mapping, store behavior, configuration, and the connector service.
+- 30 Python unit tests covering parsing, mapping, store behavior, configuration, source switching, token rotation, and the connector service.
 
 Verified real import totals are documented in [README.md](README.md) and [INNOVENTRY_BACKUP_ANALYSIS.md](INNOVENTRY_BACKUP_ANALYSIS.md).
 
