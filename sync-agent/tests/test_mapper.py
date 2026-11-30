@@ -221,6 +221,7 @@ class MappingTests(unittest.TestCase):
                 "payments": 2,
             },
         )
+        self.assertEqual(batch.company["source_id"], "1")
         self.assertEqual(batch.company["name"], "Liberty Test")
         self.assertEqual(batch.company["books_from"], "2020-04-01")
 

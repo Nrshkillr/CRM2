@@ -148,14 +148,14 @@ export async function syncNowAction(_previous: ConnectorActionState): Promise<Co
     const result = await runAgentSync();
     revalidateApp();
     const status = String(result.status ?? "completed");
+    const failed = status === "error" || status === "failed";
     const counts = result.counts && typeof result.counts === "object" ? result.counts : {};
     const customerCount = (counts as Record<string, unknown>).customers;
     return {
-      status: status === "error" ? "error" : "success",
-      message:
-        status === "error"
-          ? String(result.error ?? "The sync failed.")
-          : `Sync ${status}. ${customerCount ? `${customerCount} customers checked.` : "Local mirror updated."}`,
+      status: failed ? "error" : "success",
+      message: failed
+        ? String(result.error ?? "The sync failed.")
+        : `Sync ${status}. ${customerCount ? `${customerCount} customers checked.` : "Local mirror updated."}`,
     };
   } catch (error) {
     return failure(error);

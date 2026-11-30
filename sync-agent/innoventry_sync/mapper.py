@@ -337,6 +337,7 @@ class Mapper:
             return
         c = rows[0]
         self.batch.company = {
+            "source_id": str(c.get("ID") or c.get("GUID") or c.get("COMPANYID") or "company"),
             "name": c.get("NAME") or "",
             "guid": c.get("GUID") or "",
             "company_code": c.get("COMPANYID") or "",
